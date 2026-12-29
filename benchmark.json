@@ -1,0 +1,144 @@
+{
+  "harness": "0.4.0-rc.2",
+  "plugin": "0.2.0",
+  "package_sha256": "bc00d060101b417bdde2f0693da966a21517743f6ad3626ef7ec6b99293ecc7d",
+  "model": "DeepSeek V4.1 Flash",
+  "runtime": "vLLM on Ascend",
+  "source": "streamed usage",
+  "sessions_per_arm": 2,
+  "turns_per_session": 6,
+  "conditions": [
+    {
+      "tool_count": 33,
+      "registry_sequence": "AAAAAA",
+      "matched_prompt_turns_per_pair": 6,
+      "input_saved_percent": 0.0,
+      "stock_ptc": {
+        "input": 84351.0,
+        "output_tokens": 12.0,
+        "cached": 69888.0,
+        "uncached": 14463.0,
+        "hit_pct": 82.854,
+        "client_ttft_ms": 686.698,
+        "correct": 12,
+        "observations": 12,
+        "ttft_observations": 4,
+        "new_declarations_per_turn": [
+          33,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "adaptive_16": {
+        "input": 84351.0,
+        "output_tokens": 12.0,
+        "cached": 69888.0,
+        "uncached": 14463.0,
+        "hit_pct": 82.854,
+        "client_ttft_ms": 689.353,
+        "correct": 12,
+        "observations": 12,
+        "ttft_observations": 4,
+        "new_declarations_per_turn": [
+          33,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "tool_count": 33,
+      "registry_sequence": "AABBAA",
+      "matched_prompt_turns_per_pair": 2,
+      "input_saved_percent": 46.12,
+      "stock_ptc": {
+        "input": 167355.0,
+        "output_tokens": 12.0,
+        "cached": 125568.0,
+        "uncached": 41787.0,
+        "hit_pct": 75.031,
+        "client_ttft_ms": 1980.638,
+        "correct": 12,
+        "observations": 12,
+        "ttft_observations": 4,
+        "new_declarations_per_turn": [
+          33,
+          0,
+          34,
+          0,
+          33,
+          0
+        ]
+      },
+      "adaptive_16": {
+        "input": 90177.0,
+        "output_tokens": 12.0,
+        "cached": 73984.0,
+        "uncached": 16193.0,
+        "hit_pct": 82.043,
+        "client_ttft_ms": 839.091,
+        "correct": 12,
+        "observations": 12,
+        "ttft_observations": 4,
+        "new_declarations_per_turn": [
+          33,
+          0,
+          3,
+          0,
+          2,
+          0
+        ]
+      }
+    },
+    {
+      "tool_count": 200,
+      "registry_sequence": "AABBAA",
+      "matched_prompt_turns_per_pair": 2,
+      "input_saved_percent": 46.8,
+      "stock_ptc": {
+        "input": 605691.0,
+        "output_tokens": 12.0,
+        "cached": 454144.0,
+        "uncached": 151547.0,
+        "hit_pct": 74.979,
+        "client_ttft_ms": 7248.584,
+        "correct": 12,
+        "observations": 12,
+        "ttft_observations": 4,
+        "new_declarations_per_turn": [
+          200,
+          0,
+          201,
+          0,
+          200,
+          0
+        ]
+      },
+      "adaptive_16": {
+        "input": 322245.0,
+        "output_tokens": 12.0,
+        "cached": 265216.0,
+        "uncached": 57029.0,
+        "hit_pct": 82.303,
+        "client_ttft_ms": 1017.424,
+        "correct": 12,
+        "observations": 12,
+        "ttft_observations": 4,
+        "new_declarations_per_turn": [
+          200,
+          0,
+          12,
+          0,
+          11,
+          0
+        ]
+      }
+    }
+  ]
+}

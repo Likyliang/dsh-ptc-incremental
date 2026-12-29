@@ -22,6 +22,22 @@ dsh plugin --profile headless add "$PWD/dsh-ptc-incremental-0.2.0.tgz"
 
 [安装、配置与回退](plugin/README.md) · [Benchmark method](plugin/e2e/README.md)
 
+## Results on Ascend
+
+DeepSeek Harness 0.4.0-rc.2, plugin 0.2.0, DeepSeek V4.1 Flash on vLLM. Each cell shows stock PTC → adaptive 16 groups. Prompt counts include cached tokens and the cold start.
+
+| Six-turn scenario | Input tokens | Saved | Cache hit rate | Median time to first text |
+|---|---:|---:|---:|---:|
+| 33 tools, unchanged | 84,351 → 84,351 | 0.00% | 82.85% → 82.85% | 0.687 → 0.689 s |
+| 33 tools, one addition and withdrawal | 167,355 → 90,177 | 46.12% | 75.03% → 82.04% | 1.981 → 0.839 s |
+| 200 tools, one addition and withdrawal | 605,691 → 322,245 | 46.80% | 74.98% → 82.30% | 7.249 → 1.017 s |
+
+The 33-tool runs replayed rendered Desktop declarations in isolated sessions. The 200-tool runs used the bundled synthetic fixture. The production AgentLoop and provider carried actual responses into subsequent prompts. In the fixed condition all six serialized message arrays and token counts matched the baseline on both repeats. In the changing condition the tool was added on turn 3 and removed on turn 5. With 33 tools, affected turns wrote 3 and 2 declarations instead of 34 and 33.
+
+Input is the mean per six-turn session across two runs per arm. Latency covers turns 3 and 5, with four observations per cell. It includes network travel. All 72 visibility probes answered correctly. Output was 12 tokens per session. The tests measure one specific pattern of tool changes. Savings will depend on the workload. No user prompts, captured SDKs, raw traces or service credentials are included.
+
+[Aggregate data and package SHA-256](benchmark.json) · [Test design](plugin/e2e/README.md)
+
 ## How it works
 
 1. Leave the original SDK intact. Read the committed section projection before each step.
