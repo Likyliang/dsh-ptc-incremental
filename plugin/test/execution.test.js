@@ -20,7 +20,7 @@ class BindingRuntime extends PtcRuntime {
 }
 
 test('incremental SDK and PTC execution share step bindings across updates and revocations', async t => {
-  const h = await createHost(plugin, { groups: 16 }, { Runtime: BindingRuntime })
+  const h = await createHost(plugin, { groups: 16, adaptive: false }, { Runtime: BindingRuntime })
   t.after(() => h.dispose())
   provideWorkingDirectoryFixture(h.ctx, '/fixture')
   const calls = []

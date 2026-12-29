@@ -1,7 +1,7 @@
 {
   "name": "dsh-ptc-incremental",
-  "version": "0.1.1",
-  "description": "Admit only changed run_code SDK groups in DeepSeek Harness",
+  "version": "0.2.0",
+  "description": "Keep stable PTC prompts intact and send only changed run_code SDK groups",
   "type": "module",
   "main": "./index.js",
   "exports": {
@@ -15,6 +15,7 @@
   "files": [
     "index.js",
     "index.d.ts",
+    "adaptive.js",
     "sdk.js",
     "headers.js",
     "README.md",
@@ -66,5 +67,10 @@
     "@deepseek-ai/dsh-system-prompt": {
       "optional": true
     }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Likyliang/dsh-ptc-incremental.git",
+    "directory": "plugin"
   }
 }

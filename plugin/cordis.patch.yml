@@ -3,3 +3,4 @@
       name: dsh-ptc-incremental
       config:
         groups: 16
+        adaptive: true

@@ -15,7 +15,7 @@ const names = updates => writes(updates).map(s => s.name)
 const body = updates => updates.flatMap(u => u.message.content.map(b => b.text)).join('\n')
 const turn = async h => h.commit(await h.assemble())
 const mount = async (t, config = {}, options = {}) => {
-  const h = await createHost(options.stock ? undefined : plugin, config, options)
+  const h = await createHost(options.stock ? undefined : plugin, { adaptive: false, ...config }, options)
   t.after(() => h.dispose())
   return h
 }
@@ -232,14 +232,14 @@ test('a regular middleware can remove SDK text either side of plugin registratio
   for (const first of [true, false]) {
     const h = await mount(t, {}, { stock: true })
     h.add('image', 'must be hidden')
-    if (first) await mountPlugin(h.ctx, plugin)
+    if (first) await mountPlugin(h.ctx, plugin, { adaptive: false })
     let redact = false
     h.ctx.on('system-prompt/assemble', async (_input, _context, next) => {
       const result = await next()
       if (redact) result.sections.find(s => s.name === SDK).text = ''
       return result
     })
-    if (!first) await mountPlugin(h.ctx, plugin)
+    if (!first) await mountPlugin(h.ctx, plugin, { adaptive: false })
     assert.ok(names(await turn(h)).includes(G))
     redact = true
     const a = await h.assemble()
@@ -267,7 +267,7 @@ test('middleware omission preserves admitted groups and leaves room for an expli
 
 test('loading the plugin twice does not hide, repeat or prematurely retire bindings', async t => {
   const h = await mount(t)
-  const other = await mountPlugin(h.ctx, plugin)
+  const other = await mountPlugin(h.ctx, plugin, { adaptive: false })
   h.add('image')
   const initial = await turn(h)
   assert.deepEqual(names(initial), [ONLY, BASE, G])

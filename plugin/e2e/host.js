@@ -60,7 +60,7 @@ function replaySdk(ctx, projection) {
   })
 }
 
-function summarize(events, turn, preset) {
+function summarize(events, turn, preset, adaptive) {
   const end = events.find(e => e.type === 'turn/end')?.data
   if (end?.reason.kind !== 'completed') {
     throw new Error(`Turn ${turn} did not complete: ${JSON.stringify(end?.reason)}`)
@@ -72,10 +72,26 @@ function summarize(events, turn, preset) {
   const updates = events.filter(e => e.type === 'system/message').map(e => e.data.message)
   const changed = updates.flatMap(m => m.source.sections.map(s => s.name))
   const blocks = updates.flatMap(m => m.content)
+  const count = text => text.match(/^Available `run_code` tool /gm)?.length ?? 0
+  // Keep track of which section carried the declarations. Separate notices
+  // and withdrawals can legitimately accompany a single dirty group.
+  const declarationSections = {}
+  if (adaptive) {
+    for (const message of updates) {
+      for (const s of message.source.sections) {
+        // A retired overlay can restore the original tool bindings in its notice.
+        const indices = [...(s.noticeIndex ?? [])]
+        if (s.state !== 'retired') indices.push(s.contentIndex)
+        const n = indices.reduce((sum, i) => sum + count(message.content[i].text), 0)
+        if (n) declarationSections[s.name] = (declarationSections[s.name] ?? 0) + n
+      }
+    }
+  }
   return {
     turn, preset, expected: preset === 'B' ? 'YES' : 'NO', answer, changed,
     chars: blocks.reduce((sum, b) => sum + b.text.length, 0),
-    declarationsSent: blocks.reduce((sum, b) => sum + (b.text.match(/^Available `run_code` tool /gm)?.length ?? 0), 0),
+    declarationsSent: blocks.reduce((sum, b) => sum + count(b.text), 0),
+    ...(adaptive ? { declarationSections } : {}),
   }
 }
 
@@ -85,7 +101,7 @@ function summarize(events, turn, preset) {
  * groups=0 mounts the stock PTC root alone. Each invocation owns its Context.
  */
 export async function runScenario({
-  baseURL, groups = 0, onChunk,
+  baseURL, groups = 0, adaptive = false, onChunk,
   toolCount = 200, question = defaultQuestion, onStartTurn, projection, stable = false,
 }) {
   const presets = stable ? 'AAAAAA' : 'AABBAA'
@@ -99,7 +115,7 @@ export async function runScenario({
     await mountAgentLoopTestDependencies(ctx, {
       tools: { mode: 'ptc' }, systemPrompt: { includeHarnessIdentity: false },
     })
-    if (groups) await mountPlugin(ctx, plugin, { groups })
+    if (groups) await mountPlugin(ctx, plugin, { groups, adaptive })
     const options = await mountProvider(ctx, baseURL)
     let calls = 0
     ctx.on('llm/stream', async function* (request, next) {
@@ -133,7 +149,7 @@ export async function runScenario({
       agent.followup(input)
       await agent.whenIdle()
       const log = agent.session.snapshotEvents()
-      rounds.push(summarize(log.slice(cursor), turn, preset))
+      rounds.push(summarize(log.slice(cursor), turn, preset, adaptive && groups !== 0))
       cursor = log.length
       assert.equal(calls, turn)
     }

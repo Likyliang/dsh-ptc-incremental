@@ -1,3 +1,4 @@
+import { admitted, overlay } from './adaptive.js'
 import { bucketOf, parseSdk } from './sdk.js'
 
 /** @import { Context } from '@deepseek-ai/cordis' */
@@ -20,10 +21,11 @@ function label(id) {
 }
 
 /** @param {string} id */
-function retirement(id) {
+function retirement(id, eager = false) {
+  if (eager && id !== BASE) return `${label(id)} is now empty. Disregard all earlier lists for this group.`
   return id === BASE
     ? `Disregard the previous ${label(id)}.`
-    : `${label(id)} is now empty. Disregard all earlier lists for this group.`
+    : `${label(id)} updates no longer apply. Follow the current SDK for these tools.`
 }
 
 /**
@@ -55,23 +57,26 @@ function grouped(sdk, { header, bindings }, count) {
  * The ordered names and explicit retirement messages are also registered
  * with SystemPrompt so hot-unloading this listener retires admitted groups.
  * @param {Context} ctx
- * @param {{ groups?: number }} [config]
+ * @param {{ groups?: number, adaptive?: boolean }} [config]
  */
 export function apply(ctx, config = {}) {
   const count = config.groups ?? 16
+  const adaptive = config.adaptive ?? true
+  if (typeof adaptive !== 'boolean') throw new TypeError('adaptive must be a boolean')
   if (![0, 8, 16, 32].includes(count)) throw new RangeError('groups must be 0, 8, 16 or 32')
   const order = ctx.systemPrompt.getSectionOrder('TOOLS_SDK')
   const onlyOrder = ctx.systemPrompt.getSectionOrder('PTC_ONLY')
   for (const id of OWNED) {
-    ctx.systemPrompt.section({ name: id, order, text: '', interpolate: false, retirement: retirement(id) })
+    ctx.systemPrompt.section({ name: id, order, text: '', interpolate: false, retirement: retirement(id, !adaptive) })
   }
 
   ctx.on('system-prompt/assemble', async (input, context, next) => {
     const hadSdk = input.sections.some(s => s.name === SDK)
     const hadOnly = input.sections.some(s => s.name === ONLY)
+    const previous = adaptive && count && hadSdk ? admitted(context.session) : undefined
     const view = await next()
     // A narrower scope might already have transformed this exact SDK.
-    if (view.sections.some(s => s.complete || (s.name === BASE && !s.retire && s.text))) return view
+    if (view.sections.some(s => s.complete || (OWNED.has(s.name) && !s.retire && s.text))) return view
     const sections = view.sections.filter(s => !OWNED.has(s.name))
     const sdk = sections.find(s => s.name === SDK)
     const only = sections.find(s => s.name === ONLY)
@@ -85,8 +90,11 @@ export function apply(ctx, config = {}) {
     if (!sdk && (hadSdk || (!outsidePtc && !only?.retire))) {
       return { ...view, sections }
     }
-    const parsed = count && sdk && sdk.interpolate === false && !sdk.retire && sdk.replacement === undefined
-      ? parseSdk(sdk.text) : undefined
+    const eligible = count && sdk && sdk.interpolate === false && !sdk.retire && sdk.replacement === undefined
+    // Sessions started on the eager plugin keep their groups until the next
+    // full reset. Switching to adaptive must not retransmit their entire SDK.
+    const eager = !adaptive || previous?.some(s => s.name === BASE)
+    const parsed = eligible && eager && sdk ? parseSdk(sdk.text) : undefined
     /** @type {AssembledSection[]} */
     const active = []
     if (sdk && parsed) {
@@ -96,6 +104,12 @@ export function apply(ctx, config = {}) {
         text: 'Discard the earlier ungrouped run_code SDK. The labeled guide and group lists replace it.',
       })
       active.push(...grouped(sdk, parsed, count))
+    } else if (eligible && sdk && previous && !eager) {
+      const diff = overlay(sdk, previous, GROUPS.slice(0, count))
+      if (diff) {
+        sections[sections.indexOf(sdk)] = { ...sdk, text: diff.baseline }
+        active.push(...diff.updates)
+      }
     } else if (outsidePtc && context.session) {
       // A native root on a cold resume has no previous PTC registrations.
       if (!only && !hadOnly) sections.push({
@@ -111,7 +125,7 @@ export function apply(ctx, config = {}) {
     if (context.session) {
       const live = new Set(active.map(s => s.name))
       for (const id of OWNED) {
-        if (!live.has(id)) sections.push({ name: id, order, text: retirement(id), retire: true, interpolate: false })
+        if (!live.has(id)) sections.push({ name: id, order, text: retirement(id, eager), retire: true, interpolate: false })
       }
     }
     return { ...view, sections }

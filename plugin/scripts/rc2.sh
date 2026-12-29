@@ -9,7 +9,7 @@ trap 'rm -rf -- "$work"' EXIT
 mkdir "$work/plugin"
 cd "$here"
 cp ../workload.py ../measure.py "$work/"
-cp -R index.js index.d.ts headers.js sdk.js tsconfig.json package.json scripts test e2e "$work/plugin/"
+cp -R adaptive.js index.js index.d.ts headers.js sdk.js tsconfig.json package.json scripts test e2e "$work/plugin/"
 cd "$work/plugin"
 cp scripts/rc2.lock.json package-lock.json
 node --input-type=module -e "

@@ -16,9 +16,11 @@ import { bucketOf, parseSdk } from '../sdk.js'
 
 const [file, repeats, scope, ...rest] = process.argv.slice(2)
 const flags = rest.slice(0, rest.indexOf('--'))
-assert.ok(flags.every(f => scope === 'gateway' && ['--sdk-stdin', '--stable'].includes(f)))
+assert.ok(flags.every(f => scope === 'gateway' && ['--sdk-stdin', '--stable', '--adaptive'].includes(f)),
+  'Optional flags --sdk-stdin, --stable and --adaptive require gateway')
 const [flag, ...command] = rest.slice(flags.length)
 const stable = flags.includes('--stable')
+const adaptive = flags.includes('--adaptive')
 const projection = flags.includes('--sdk-stdin') ? parseSdk(readFileSync(0, 'utf8').trimEnd()) : undefined
 if (flags.includes('--sdk-stdin')) assert.ok(projection?.bindings.length, 'Supply one rendered SDK')
 const n = Number(repeats)
@@ -59,6 +61,7 @@ async function transfer(body, res) {
 const meta = { harness: agentLoopPackage.version, model: 'dsv41', scope, repeats: n, tools: 200, maxTokens: 12, seed: 16652 }
 if (gateway) {
   meta.scenario = stable ? 'AAAAAA' : 'AABBAA'
+  if (adaptive) meta.adaptive = true
   if (projection) {
     meta.tools = projection.bindings.length
     meta.fixture = 'Replay of supplied rendered PTC declarations with inert tools'
@@ -87,15 +90,14 @@ const server = createServer(async (req, res) => {
     assert.equal(assistants.length, turn - 1)
     assert.equal(hash(messages.slice(0, cell.history.length)), hash(cell.history), 'Prior request prefix changed')
     if (turn > 1) assert.equal(assistants.at(-1).content.trim(), cell.rows.at(-1).output.trim())
-    cell.history = messages
     const switchTurn = !stable && [3, 5].includes(turn)
-    const update = switchTurn ? messages.at(-2) : null
-    if (update) {
-      assert.equal(update.role, 'user')
-      assert.ok(update.content.startsWith('<system-reminder>'))
-      assert.equal(update.content.includes('tools.describe_image:'), turn === 3)
+    const updates = switchTurn ? messages.slice(cell.history.length, -1).filter(m => m.role === 'user') : []
+    cell.history = messages
+    if (switchTurn) {
+      assert.ok(updates.length && updates.every(m => m.content.startsWith('<system-reminder>')))
+      assert.equal(updates.some(m => m.content.includes('tools.describe_image:')), turn === 3)
     }
-    const declarationText = update?.content ?? (turn === 1 ? messages[0].content : '')
+    const declarationText = turn === 1 ? messages[0].content : updates.map(m => m.content).join('\n')
     const wireDeclarations = (declarationText.match(/^Available `run_code` tool /gm) ?? []).length
     const info = {
       prompt_sha256: hash(messages), tools_sha256: hash(tools), roles: messages.map(m => m.role),
@@ -121,7 +123,7 @@ async function execute(baseURL, groups, run, position) {
   cell = { rows: [], history: [], salts }
   const times = []
   const result = await runScenario({
-    baseURL, groups, projection, stable,
+    baseURL, groups, projection, stable, adaptive: adaptive && groups !== 0,
     onStartTurn(info) { turn = info.turn; clientTime = null; start = performance.now() },
     onChunk(chunk) {
       if (clientTime === null && chunk.type === 'text-delta' && chunk.text) {
@@ -140,10 +142,12 @@ async function execute(baseURL, groups, run, position) {
     assert.equal(summary.declarationsSent, row.wireDeclarations)
     return {
       scope, run, position, groups, ...summary, ...row, client_ttft_ms: times[i],
+      ...(adaptive ? { adaptive: groups !== 0 } : {}),
       correct: summary.answer === summary.expected && row.finish === 'stop',
     }
   })
   appendFileSync(file, records.map(row => JSON.stringify(row) + '\n').join(''), { mode: 0o600 })
+  return records
 }
 
 try {
@@ -160,7 +164,15 @@ try {
   console.log('Start', scope, meta.before?.geometry ?? meta.meter)
   for (let run = 0; run < n; run++) {
     const sequence = scope === 'pilot' ? [16] : order.map((_, i) => order[(run + i) % order.length])
-    for (const [position, groups] of sequence.entries()) await execute(baseURL, groups, run, position)
+    const pair = []
+    for (const [position, groups] of sequence.entries()) pair.push(await execute(baseURL, groups, run, position))
+    if (adaptive) {
+      // Stable transcripts should be byte-identical through every follow-up.
+      for (let i = 0; i < (stable ? 6 : 2); i++) {
+        assert.equal(pair[0][i].prompt_sha256, pair[1][i].prompt_sha256, `Prompt differs at turn ${i + 1}`)
+        assert.equal(pair[0][i].input, pair[1][i].input, `Input token count differs at turn ${i + 1}`)
+      }
+    }
   }
   if (!gateway) meta.after = await transfer({ op: 'status' })
   writeFileSync(file + '.meta.json', JSON.stringify(meta, null, 2) + '\n')

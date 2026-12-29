@@ -15,12 +15,12 @@ export function apply(ctx) {
         directTools: assembly.tools.map(t => t.name),
         guide: sdk.some(s => s.name === 'tools:sdk:inc:base'),
         groups: grouped.length,
-        bindings: grouped.reduce((n, s) => n + (s.text.match(/^Available `run_code` tool /gm)?.length ?? 0), 0),
+        bindings: sdk.reduce((n, s) => n + (s.text.match(/^Available `run_code` tool /gm)?.length ?? 0), 0),
         sdkChars: sdk.reduce((n, s) => n + s.text.length, 0),
         monolith: sdk.some(s => s.name === 'tools:sdk'),
       }
       console.log('PTC-SMOKE', JSON.stringify(report))
-      const ok = report.guide && report.groups > 0 && report.bindings > 0 && !report.monolith &&
+      const ok = !report.guide && report.groups === 0 && report.bindings > 0 && report.monolith &&
         report.directTools.length === 1 && report.directTools[0] === 'run_code'
       ctx.appExit(ok ? 0 : 1)
     } catch (error) {

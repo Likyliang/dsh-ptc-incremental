@@ -24,6 +24,8 @@ def read_and_verify(path):
     pilot = scope == "pilot"
     check(scope in ("pilot", "shared", "split", "gateway"), "unsupported cache scope")
     gateway = scope == "gateway"
+    adaptive = meta.get("adaptive", False)
+    check(isinstance(adaptive, bool) and (gateway or not adaptive), "adaptive mode requires gateway")
     groups = (0, 16) if gateway else GROUPS
     scenario = meta.get("scenario", "AABBAA")
     check(scenario == "AABBAA" or (gateway and scenario == "AAAAAA"), "unknown scenario")
@@ -46,6 +48,7 @@ def read_and_verify(path):
     salts = set()
     index = 0
     for run in range(repeats):
+        unchanged = {}
         offset = run % len(groups)
         order = [16] if pilot else groups[offset:] + groups[:offset]
         for position, group in enumerate(order):
@@ -55,6 +58,11 @@ def read_and_verify(path):
                 index += 1
                 loc = (scope, run, position, group, turn, preset)
                 check((r["scope"], r["run"], r["position"], r["groups"], r["turn"], r["preset"]) == loc, loc)
+                active = adaptive and group != 0
+                check(r.get("adaptive", False) is active, f"adaptive flag mismatch {loc}")
+                if adaptive and (turn <= 2 or scenario == "AAAAAA"):
+                    wire = (r["prompt_sha256"], r["input"])
+                    check(unchanged.setdefault(turn, wire) == wire, f"adaptive prompt mismatch {loc}")
                 key = preset if scope == "split" else "A"
                 if key not in local:
                     check(r["salt_id"] not in salts and r["cached"] == 0, f"not cold {loc}")
@@ -68,9 +76,13 @@ def read_and_verify(path):
                 switch = scenario == "AABBAA" and turn in (3, 5)
                 declarations = changes[group][0 if turn == 3 else 1] if switch else (tools if turn == 1 else 0)
                 check(r["wireDeclarations"] == declarations == r["declarationsSent"], f"wire mismatch {loc}")
+                name = "tools:sdk" if not group or turn == 1 else f"tools:sdk:inc:g{fnv('describe_image') % group:02d}"
+                if active:
+                    # Extra marker sections are allowed only if they contain no tool definitions.
+                    check(r["declarationSections"] == ({name: declarations} if declarations else {}),
+                          f"unexpected declaration source {loc}")
                 if switch:
-                    name = "tools:sdk" if not group else f"tools:sdk:inc:g{fnv('describe_image') % group:02d}"
-                    check(r["changed"] == [name], loc)
+                    check(r["changed"].count(name) == 1 if active else r["changed"] == [name], loc)
                 if turn > 1 and not switch:
                     check(not r["changed"] and r["chars"] == 0, loc)
                 check(r["input"] == r["cached"] + r["uncached"] and 0 <= r["cached"] < r["input"], loc)
@@ -127,12 +139,16 @@ def summarize(path):
         result["harness"] = meta["harness"]
         result["tools"] = meta["tools"]
         result["scenario"] = meta.get("scenario", "AABBAA")
+        if meta.get("adaptive"):
+            result["adaptive"] = True
     for group in GROUPS:
         subset = [row for row in rows if row["groups"] == group]
         if not subset:
             continue
         info = stats(subset, repeats)
         info["groups"] = group
+        if meta.get("adaptive"):
+            info["adaptive"] = group != 0
         info["turns"] = []
         for turn in range(1, 7):
             selected = [row for row in subset if row["turn"] == turn]
@@ -147,6 +163,8 @@ def summarize(path):
     with path.with_suffix(".csv").open("w", encoding="utf-8-sig", newline="") as output:
         fields = ["scope", "groups", "run", "position", "turn", "preset", "declarationsSent", "chars", *FIELDS,
                   "expected", "answer", "correct", "finish", "salt_id", "prompt_sha256"]
+        if meta.get("adaptive"):
+            fields.insert(2, "adaptive")
         writer = csv.DictWriter(output, fieldnames=fields, extrasaction="ignore")
         writer.writeheader()
         writer.writerows(rows)

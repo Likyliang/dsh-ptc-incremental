@@ -34,7 +34,7 @@ function checkState(current, baseline) {
 
 const reference = []
 async function run(groups) {
-  const h = await createHost(groups ? plugin : undefined, { groups })
+  const h = await createHost(groups ? plugin : undefined, { groups, adaptive: false })
   const current = new Map()
   const rounds = []
   try {
