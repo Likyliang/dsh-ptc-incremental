@@ -1,0 +1,70 @@
+{
+  "name": "dsh-ptc-incremental",
+  "version": "0.1.1",
+  "description": "Admit only changed run_code SDK groups in DeepSeek Harness",
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "types": "./index.d.ts",
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "sdk.js",
+    "headers.js",
+    "README.md",
+    "LICENSE",
+    "cordis.patch.yml"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": "^24.22.3 || >=26.13.1",
+    "dsh": "0.4.0-rc.2 || 0.4.1-alpha.1"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "check": "node scripts/headers.js --check && tsc --noEmit && npm test",
+    "replay": "node scripts/replay.js",
+    "smoke": "sh scripts/cli-smoke.sh"
+  },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "4.3.1-alpha.1",
+    "@deepseek-ai/dsh-agent-loop": "0.4.1-alpha.1",
+    "@deepseek-ai/dsh-agent-loop-testkit": "0.4.1-alpha.1",
+    "@deepseek-ai/dsh-launch-environment": "0.4.1-alpha.1",
+    "@deepseek-ai/dsh-llm": "0.4.1-alpha.1",
+    "@deepseek-ai/dsh-llm-pi-ai": "0.4.1-alpha.1",
+    "@deepseek-ai/dsh-ptc-runtime": "0.4.1-alpha.1",
+    "@deepseek-ai/dsh-session": "0.4.1-alpha.1",
+    "@deepseek-ai/dsh-session-projection": "0.4.1-alpha.1",
+    "@deepseek-ai/dsh-session-store": "0.4.1-alpha.1",
+    "@deepseek-ai/dsh-system-prompt": "0.4.1-alpha.1",
+    "@deepseek-ai/dsh-tool-registry-native": "0.4.1-alpha.1",
+    "@deepseek-ai/dsh-tool-registry-ptc": "0.4.1-alpha.1",
+    "@deepseek-ai/dsh-tools": "0.4.1-alpha.1",
+    "@types/node": "^24.0.0",
+    "typescript": "5.9.3"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "4.3.0 || 4.3.1-alpha.1",
+    "@deepseek-ai/dsh-system-prompt": "0.4.0-rc.2 || 0.4.1-alpha.1"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/cordis": {
+      "optional": true
+    },
+    "@deepseek-ai/dsh-system-prompt": {
+      "optional": true
+    }
+  }
+}
